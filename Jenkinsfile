@@ -5,7 +5,7 @@ deployApp(
     appName: 'sport-shop',
     imageName: 'bidin19/sport-shop',
     domain: 'sport-shop.bidin.cfd',
-    containerPort: 9999,
+    containerPort: 80,
 
     gitUrl: 'https://github.com/Tollahhamadabidin/sport-shop-reactjs.git',
     branch: 'main',
