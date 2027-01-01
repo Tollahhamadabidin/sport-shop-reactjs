@@ -1,85 +1,21 @@
-pipeline {
-    agent any
 
-    environment {
-        DH_IMAGE = "sport-shop"
-        TAG = "v1.0.2026"
-        FULL_IMAGE = "${DH_IMAGE}:${TAG}"
-    }
+@Library('jenkins-shared-library@main') _
 
-    stages {
-        stage('Verify Frontend (Node)') {
-            steps {
-                echo "Verifying Frontend Environment..."
-                sh 'node -v'
-                sh 'npm -v'
-            }
-        }
+deployApp(
+    appName: 'sport-shop',
+    imageName: 'bidin19/sport-shop',
+    domain: 'sport-shop.bidin.cfd',
+    containerPort: 80,
 
-        stage('SonarQube Code Analysis') {
-            steps {
-                script {
-                    def scannerHome = tool 'sonar-scanner'
-                    withSonarQubeEnv('sonarqube') {
-                        sh """
-                            ${scannerHome}/bin/sonar-scanner \
-                              -Dsonar.projectKey=sport-shop-reactjs \
-                              -Dsonar.projectName=sport-shop-reactjs \
-                              -Dsonar.sources=. \
-                              -Dsonar.exclusions=node_modules/**,dist/**,build/**
-                        """
-                    }
-                }
-            }
-        }
+    gitUrl: 'https://github.com/Tollahhamadabidin/sport-shop-reactjs.git',
+    branch: 'main',
 
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-        }
+    dockerfile: 'prod.Dockerfile',
+    credentialsId: 'dockerhub-credentials',
 
-        stage('Deployment Approval Gate') {
-            steps {
-                script {
-                    env.DEPLOY_ENV = input(
-                        message: 'Approve Deployment?',
-                        ok: 'Deploy Now',
-                        parameters: [
-                            choice(
-                                name: 'DEPLOY_TARGET',
-                                choices: ['Staging', 'Production'],
-                                description: 'Choose target deployment environment'
-                            )
-                        ]
-                    )
-                    echo "Target Environment Selected: ${env.DEPLOY_ENV}"
-                }
-            }
-        }
+    buildAgent: 'built-in',
+    deployAgent: 'worker',
 
-        stage('Execute Deployment') {
-            steps {
-                script {
-                    if (env.DEPLOY_ENV == 'Production') {
-                        echo "Executing Deployment to Production..."
-                        sh """
-                            docker build -t ${FULL_IMAGE} -f prod.Dockerfile .
-                            docker rm -f sport-shop-prod || true
-                            docker run -dp 3000:80 --name sport-shop-prod ${FULL_IMAGE}
-                        """
-                    } else if (env.DEPLOY_ENV == 'Staging') {
-                        echo "Executing Deployment to Staging..."
-                        sh """
-                            docker build -t ${FULL_IMAGE} -f prod.Dockerfile .
-                            docker rm -f sport-shop-staging || true
-                            docker run -dp 3005:80 --name sport-shop-staging ${FULL_IMAGE}
-                        """
-                    }
-                }
-            }
-        }
-    }
-}
+    network: 'traefik-public',
+    certResolver: 'letsencrypt'
+)
